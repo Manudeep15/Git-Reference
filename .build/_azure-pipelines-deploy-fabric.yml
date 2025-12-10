@@ -1,0 +1,108 @@
+parameters:
+  - name: stageDisplayName
+  - name: stageName
+
+jobs:
+- job: Fabric
+  displayName: Deploy ${{parameters.stageName}} Workspace
+  pool:
+    vmImage: 'ubuntu-latest'
+  variables:
+    - template: variables-by-environment.yml
+      parameters:
+        stageName: ${{ parameters.stageName }}
+    
+  steps:
+    - task: UsePythonVersion@0
+      displayName: 'Use Python Version'
+      inputs:
+          versionSpec: $(pythonVersion)
+
+    - script: pip install requests
+      displayName: 'Install required dependencies'
+
+    - ${{ if eq(parameters.stageName, 'DEV') }}:
+      - task: PythonScript@0
+        displayName: 'Synchronize Workspace with Git Repository'
+        inputs:
+          scriptSource: 'filePath'
+          scriptPath: $(System.DefaultWorkingDirectory)/$(fabricScriptsFolder)/update-fabric-workspace-from-git.py
+          arguments: "--tenant-id $(tenantId) --refresh-token $(refreshToken) --workspace-name $(workspaceName)"
+  
+      - task: PythonScript@0
+        displayName: 'Run Unit Tests'
+        inputs:
+          scriptSource: 'filePath'
+          scriptPath: $(System.DefaultWorkingDirectory)/$(fabricScriptsFolder)/run-notebook.py
+          arguments: "--tenant-id $(tenantId) --refresh-token $(refreshToken) --workspace-name $(workspaceName) --notebook-name $(notebookName)"
+      
+    - ${{ if eq(parameters.stageName, 'SIT') }}:
+      - task: PythonScript@0
+        displayName: 'Deploy Fabric content from DEV to SIT'
+        inputs:
+          scriptSource: 'filePath'
+          scriptPath: $(System.DefaultWorkingDirectory)/$(fabricScriptsFolder)/deploy-fabric-pipeline-stage.py
+          arguments: "--tenant-id $(tenantId) --refresh-token $(refreshToken) --deployment-pipeline-name $(deploymentPipelineName) --source-stage-name $(sourceStageName) --target-stage-name $(targetStageName)"
+      
+      # - task: PythonScript@0
+      #   displayName: 'Run Integration Tests'
+      #   inputs:
+      #     scriptSource: 'filePath'
+      #     scriptPath: $(System.DefaultWorkingDirectory)/$(fabricScriptsFolder)/run-notebook.py
+      #     arguments: "--tenant-id $(tenantId) --refresh-token $(refreshToken) --workspace-name $(workspaceName) --notebook-name $(notebookName)"
+    
+      - task: PythonScript@0
+        displayName: 'Deploy Data Quality Check YAML Files'
+        inputs:
+          scriptSource: 'filePath'
+          scriptPath: $(System.DefaultWorkingDirectory)/$(fabricScriptsFolder)/run-notebook.py
+          arguments: "--tenant-id $(tenantId) --refresh-token $(refreshToken) --workspace-name $(workspaceName) --notebook-name $(dataQualityChecksDeploymentNotebookName)"
+
+    - ${{ if eq(parameters.stageName, 'UAT') }}:
+      - task: PythonScript@0
+        displayName: 'Deploy Fabric content from SIT to UAT'
+        inputs:
+          scriptSource: 'filePath'
+          scriptPath: $(System.DefaultWorkingDirectory)/$(fabricScriptsFolder)/deploy-fabric-pipeline-stage.py
+          arguments: "--tenant-id $(tenantId) --refresh-token $(refreshToken) --deployment-pipeline-name $(deploymentPipelineName) --source-stage-name $(sourceStageName) --target-stage-name $(targetStageName)"
+
+      - task: PythonScript@0
+        displayName: 'Deploy Data Quality Check YAML Files'
+        inputs:
+          scriptSource: 'filePath'
+          scriptPath: $(System.DefaultWorkingDirectory)/$(fabricScriptsFolder)/run-notebook.py
+          arguments: "--tenant-id $(tenantId) --refresh-token $(refreshToken) --workspace-name $(workspaceName) --notebook-name $(dataQualityChecksDeploymentNotebookName)"
+
+    - ${{ if eq(parameters.stageName, 'PRD') }}:
+        - task: PythonScript@0
+          displayName: 'Deploy Fabric content from UAT to PRD'
+          inputs:
+            scriptSource: 'filePath'
+            scriptPath: $(System.DefaultWorkingDirectory)/$(fabricScriptsFolder)/deploy-fabric-pipeline-stage.py
+            arguments: "--tenant-id $(tenantId) --refresh-token $(refreshToken) --deployment-pipeline-name $(deploymentPipelineName) --source-stage-name $(sourceStageName) --target-stage-name $(targetStageName)"
+
+        - task: PythonScript@0
+          displayName: 'Deploy Data Quality Check YAML Files'
+          inputs:
+            scriptSource: 'filePath'
+            scriptPath: $(System.DefaultWorkingDirectory)/$(fabricScriptsFolder)/run-notebook.py
+            arguments: "--tenant-id $(tenantId) --refresh-token $(refreshToken) --workspace-name $(workspaceName) --notebook-name $(dataQualityChecksDeploymentNotebookName)"
+
+# need to define a new job with agentless server pool for manual validation to work
+- ${{ if eq(parameters.stageName, 'UAT') }}:
+  - job: UATValidation
+    displayName: Manual UAT Validation
+    pool: server
+    steps:
+      - task: ManualValidation@0
+        timeoutInMinutes: 4320 
+        inputs:
+          notifyUsers: ''
+          instructions: 'Please validate the UAT assets and resume'
+          onTimeout: 'reject' 
+
+# template needs to sit outside steps
+- ${{ if eq(parameters.stageName, 'PRD') }}:
+    - template: azure-pipelines-build-git-tag.yml
+      parameters:
+        depends_on: 'Fabric'

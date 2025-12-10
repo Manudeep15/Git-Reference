@@ -1,0 +1,329 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "401868af-a139-4067-9c1f-6638a4670154",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "pii_assets": {
+              "value": null,
+              "type": "bool"
+            },
+            "combined_assets": {
+              "value": "False",
+              "type": "bool"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Generate Non PII View Definitions",
+        "dependsOn": []
+      },
+      {
+        "type": "ForEach",
+        "typeProperties": {
+          "isSequential": false,
+          "batchCount": 5,
+          "items": {
+            "value": "@json(activity('Generate Non PII View Definitions').output.result.exitValue).live_table_names",
+            "type": "Expression"
+          },
+          "activities": [
+            {
+              "type": "Script",
+              "typeProperties": {
+                "database": "lh_conformed",
+                "scripts": [
+                  {
+                    "text": {
+                      "value": "CREATE OR ALTER VIEW vw_@{substring(item(), 0, indexOf(item(), '_sv_'))} AS \nSELECT @{json(activity('Generate Non PII View Definitions').output.result.exitValue).table_column_map[item()]} FROM @{item()};",
+                      "type": "Expression"
+                    },
+                    "type": "Query"
+                  }
+                ]
+              },
+              "externalReferences": {
+                "connection": "0085fa2a-ac2b-44f7-b6bb-47c746d690e6"
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Create View_non_pii",
+              "dependsOn": []
+            }
+          ]
+        },
+        "name": "ForEachNonPIITable",
+        "description": "Iterate through each table and create views with specific columns.",
+        "dependsOn": [
+          {
+            "activity": "Generate Non PII View Definitions",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "401868af-a139-4067-9c1f-6638a4670154",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "pii_assets": {
+              "value": {
+                "value": "@variables('pii_assets')",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "combined_assets": {
+              "value": "False",
+              "type": "bool"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Generate PII View Definitions",
+        "dependsOn": []
+      },
+      {
+        "type": "ForEach",
+        "typeProperties": {
+          "isSequential": false,
+          "batchCount": 5,
+          "items": {
+            "value": "@json(activity('Generate PII View Definitions').output.result.exitValue).live_table_names",
+            "type": "Expression"
+          },
+          "activities": [
+            {
+              "type": "Script",
+              "typeProperties": {
+                "database": "lh_conformed_pii",
+                "scripts": [
+                  {
+                    "text": {
+                      "value": "CREATE OR ALTER VIEW vw_@{substring(item(), 0, indexOf(item(), '_sv_'))} AS \nSELECT @{json(activity('Generate PII View Definitions').output.result.exitValue).table_column_map[item()]} FROM @{item()};",
+                      "type": "Expression"
+                    },
+                    "type": "Query"
+                  }
+                ]
+              },
+              "externalReferences": {
+                "connection": "0085fa2a-ac2b-44f7-b6bb-47c746d690e6"
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Create View_pii",
+              "dependsOn": []
+            }
+          ]
+        },
+        "name": "ForEachPIITable",
+        "description": "Iterate through each table and create views with specific columns.",
+        "dependsOn": [
+          {
+            "activity": "Generate PII View Definitions",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "401868af-a139-4067-9c1f-6638a4670154",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "pii_assets": {
+              "value": {
+                "value": "@variables('pii_assets')",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "combined_assets": {
+              "value": "True",
+              "type": "bool"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Generate Combined View Definitions",
+        "dependsOn": [
+          {
+            "activity": "ForEachNonPIITable",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "ForEachPIITable",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "ForEach",
+        "typeProperties": {
+          "isSequential": false,
+          "batchCount": 5,
+          "items": {
+            "value": "@json(activity('Generate Combined View Definitions').output.result.exitValue).combined_live_assets",
+            "type": "Expression"
+          },
+          "activities": [
+            {
+              "type": "Script",
+              "typeProperties": {
+                "database": "lh_conformed_pii",
+                "scripts": [
+                  {
+                    "text": {
+                      "value": "@{json(activity('Generate Combined View Definitions').output.result.exitValue).combined_table_mapping[item()]};",
+                      "type": "Expression"
+                    },
+                    "type": "Query"
+                  }
+                ]
+              },
+              "externalReferences": {
+                "connection": "0085fa2a-ac2b-44f7-b6bb-47c746d690e6"
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Create Combined View",
+              "dependsOn": []
+            }
+          ]
+        },
+        "name": "For Each Combined Table",
+        "description": "Iterate through each table and create views with the combined columns from the pii and non pii tables.",
+        "dependsOn": [
+          {
+            "activity": "Generate Combined View Definitions",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "database": "lh_conformed_pii",
+          "scripts": [
+            {
+              "text": {
+                "value": "-- Grant SELECT permissions on PII Data\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_app_classification_combined TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_app_classification_pii TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_application_combined TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_application_combined TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_application_pii TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_application_pii TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_application_source_combined TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_application_source_combined TO [RA_TF_Business_Analyst];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_application_source_pii TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_service_combined TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_service_pii TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_ticket_combined TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_ticket_pii TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_user_combined TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_user_combined TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_user_combined TO [RA_HR_Business_Analyst];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_user_group_combined TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_user_group_combined TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_user_group_combined TO [RA_HR_Business_Analyst];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_user_group_pii TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_user_pii TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_user_pii TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_user_pii TO [RA_HR_Business_Analyst];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_fact_contract_combined TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_fact_contract_pii TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_supplier_source_pii TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_supplier_source_pii TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_supplier_source_pii TO [RA_HR_Business_Analyst];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_supplier_source_combined TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_supplier_source_combined TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed_pii.dbo.vw_dim_supplier_source_combined TO [RA_HR_Business_Analyst];\nPRINT 'Permissions have been successfully applied to PII DATA.';",
+                "type": "Expression"
+              },
+              "type": "Query"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "externalReferences": {
+          "connection": "0085fa2a-ac2b-44f7-b6bb-47c746d690e6"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Execute PII View Permissions",
+        "dependsOn": [
+          {
+            "activity": "For Each Combined Table",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "database": "lh_conformed",
+          "scripts": [
+            {
+              "text": {
+                "value": "-- Grant SELECT permissions on Non PII Data\nGRANT SELECT ON lh_conformed.dbo.vw_dim_app_classification TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_app_classification TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_application TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_application TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_application TO [RA_TDM_PRD_PBI_Engineers];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_application TO [RA_TF_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_application_map TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_application_map TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_application_source TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_application_source TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_date TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_service TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_ticket TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_ticket TO [RA_TF_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_ticket_snapshot_eom TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_user TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_user TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_user TO [RA_HR_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_user_group TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_user_group TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_user_group TO [RA_HR_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_dq_checks TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_fact_app_classification_map TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_fact_app_classification_map TO [RA_Cost_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_fact_contract TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_fact_outage TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_fact_outage TO [RA_TF_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_fact_ticket_event TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_fact_ticket_event TO [RA_TF_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_fact_user_group_map TO [RA_C&C_Team_Leads];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_supplier_source TO [RA_C&C_Team_Leads]\n\nGRANT SELECT ON lh_conformed.dbo.vw_dim_supplier_source TO [RA_Cost_Business_Analyst];\n\nGRANT SELECT ON lh_conformed.dbo.vw_dim_supplier_source TO [RA_HR_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_supplier TO [RA_C&C_Team_Leads\n\nGRANT SELECT ON lh_conformed.dbo.vw_dim_supplier TO [RA_Cost_Business_Analyst];\n\nGRANT SELECT ON lh_conformed.dbo.vw_dim_supplier TO [RA_HR_Business_Analyst];\nGRANT SELECT ON lh_conformed.dbo.vw_dim_supplier_map TO [RA_C&C_Team_Leads\n\nGRANT SELECT ON lh_conformed.dbo.vw_dim_supplier_map TO [RA_Cost_Business_Analyst];\n\nGRANT SELECT ON lh_conformed.dbo.vw_dim_supplier_map TO [RA_HR_Business_Analyst];\nPRINT 'Permissions have been successfully applied to Non PII Data.';",
+                "type": "Expression"
+              },
+              "type": "Query"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "externalReferences": {
+          "connection": "0085fa2a-ac2b-44f7-b6bb-47c746d690e6"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Execute Non PII View Permissions",
+        "dependsOn": [
+          {
+            "activity": "For Each Combined Table",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ],
+    "variables": {
+      "pii_assets": {
+        "type": "String",
+        "defaultValue": "dim_app_classification, dim_application, dim_application_source, dim_ticket, dim_user_group, dim_user, fact_contract, dim_service, dim_supplier_source, fact_time_card"
+      }
+    }
+  }
+}

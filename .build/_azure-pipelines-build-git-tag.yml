@@ -1,0 +1,40 @@
+parameters:
+  - name: depends_on
+    type: object
+    default: []
+
+jobs:
+  - job: TagRelease
+    dependsOn: ${{ parameters.depends_on }}
+    displayName: Tag Release
+    pool:
+      vmImage: 'ubuntu-latest'
+
+    # Limit the history of the checkout to the current commit, granting the pipeline access to re-use the auth for tagging.
+    steps:
+    - checkout: self
+      persistCredentials: true
+      fetchDepth: 1
+
+    # Utilise the build number as the unique tag.
+    - script: |
+        echo '$(Build.BuildNumber)'
+      displayName: Confirm Tag Value
+          
+    - script: |
+        tags=$(git tag --points-at HEAD)
+
+        if [ -n "$tags" ]
+        then
+          echo "This commit is associated with an existing tag."
+          tag=$(git describe --abbrev=0)
+          echo "##vso[task.setvariable variable=tag;isOutput=true]$tag"
+        else
+          echo "No existing tag for current commit, creating."
+          git tag "prod-release-$(Build.BuildNumber)-$(Build.BuildId)"
+          git push origin "prod-release-$(Build.BuildNumber)-$(Build.BuildId)"
+          echo "##vso[task.setvariable variable=tag;isOutput=true]$(Build.BuildNumber)"
+        fi
+      workingDirectory: $(Build.SourcesDirectory)
+      displayName: Tag Production Release
+      name: TagRelease

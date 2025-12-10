@@ -1,0 +1,479 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "trigger_time",
+          "value": {
+            "value": "@startOfDay(utcNow(), 'yyyy-MM-ddTHH:MM:ss')",
+            "type": "Expression"
+          }
+        },
+        "policy": {
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Set Trigger Time",
+        "dependsOn": []
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "c22e5323-dfdf-46eb-b04b-4cd083baee6c",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "trigger_time": {
+              "value": {
+                "value": "@variables('trigger_time')",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "asset_list": {
+              "value": "dim_application, dim_application_source, dim_application_map",
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Run Application Assets",
+        "dependsOn": [
+          {
+            "activity": "Set Trigger Time",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "b60d7ff7-a738-4aa6-baec-7f420e6c2673",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "trigger_time": {
+              "value": {
+                "value": "@variables('trigger_time')",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Application Harmonization",
+        "dependsOn": [
+          {
+            "activity": "Run Application Assets",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "6b9664c0-adb3-407c-be55-02824a126eac",
+          "workspaceId": "d7bb8dcd-578f-4781-9bff-e6e5f843cdcf"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Run Dim Date",
+        "state": "Inactive",
+        "onInactiveMarkAs": "Succeeded",
+        "dependsOn": [
+          {
+            "activity": "Set Trigger Time",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "c22e5323-dfdf-46eb-b04b-4cd083baee6c",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "trigger_time": {
+              "value": {
+                "value": "@variables('trigger_time')",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "asset_list": {
+              "value": "fact_outage, fact_contract, fact_ticket_event, fact_app_classification_map, fact_user_group_map, fact_time_card",
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Run Fact Assets",
+        "dependsOn": [
+          {
+            "activity": "Set Trigger Time",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Run Dim Assets",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          },
+          {
+            "activity": "Run Dim User",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "c22e5323-dfdf-46eb-b04b-4cd083baee6c",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "trigger_time": {
+              "value": {
+                "value": "@variables('trigger_time')",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "asset_list": {
+              "value": "dim_supplier, dim_supplier_source, dim_supplier_map",
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Run Supplier Assets",
+        "dependsOn": [
+          {
+            "activity": "Set Trigger Time",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "69f664e1-0d2b-4d83-ba35-557cc018cedf",
+          "workspaceId": "d7bb8dcd-578f-4781-9bff-e6e5f843cdcf",
+          "parameters": {
+            "trigger_time": {
+              "value": {
+                "value": "@variables('trigger_time')",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Supplier Harmonization",
+        "state": "Inactive",
+        "onInactiveMarkAs": "Succeeded",
+        "dependsOn": [
+          {
+            "activity": "Run Supplier Assets",
+            "dependencyConditions": [
+              "Completed"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "3bebd0a8-1236-4783-a710-a6c0a389069a",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "trigger_time": {
+              "value": {
+                "value": "@variables('trigger_time')",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Run - Masking Activities",
+        "dependsOn": [
+          {
+            "activity": "Run Application Assets",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Run Supplier Assets",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Supplier Harmonization",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Application Harmonization",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Run Dim Date",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Run Fact Assets",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Run Dim Assets",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Run Dim User",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "messageCard",
+          "value": {
+            "value": "{\n    \"@type\": \"MessageCard\",\n    \"@context\": \"http://schema.org/extensions\",\n    \"themeColor\": \"0076D7\",\n    \"summary\": \"Pipeline status alert message\",\n    \"sections\": [\n        {\n            \"activityTitle\": \"**#Pipeline Failure Alert**\",\n            \"facts\": [\n                {\n                    \"name\": \"Data Factory Name:\",\n                    \"value\": \"@{pipeline().DataFactory}\"\n                },\n                {\n                    \"name\": \"Pipeline RunId:\",\n                    \"value\": \"@{pipeline().RunId}\"\n                },\n                {\n                    \"name\": \"Pipeline Name:\",\n                    \"value\": \"@{pipeline().PipelineName}\"\n                },\n                {\n                    \"name\": \"Pipeline Status:\",\n                    \"value\": \"Failed\"\n                },\n                {\n                    \"name\": \"Execution Start Time (UTC):\",\n                    \"value\": \"@{pipeline().TriggerTime}\"\n                },\n                {\n                    \"name\": \"Notification Time (UTC):\",\n                    \"value\": \"@{utcnow()}\"\n                }\n            ],\n            \"markdown\": true\n        }\n    ]\n}",
+            "type": "Expression"
+          }
+        },
+        "policy": {
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Set JSON schema",
+        "dependsOn": [
+          {
+            "activity": "Run - Masking Activities",
+            "dependencyConditions": [
+              "Skipped",
+              "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "c22e5323-dfdf-46eb-b04b-4cd083baee6c",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "trigger_time": {
+              "value": {
+                "value": "@variables('trigger_time')",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "asset_list": {
+              "value": "dim_app_classification, dim_user_group, dim_ticket, dim_service",
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Run Dim Assets",
+        "dependsOn": [
+          {
+            "activity": "Set Trigger Time",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "IfCondition",
+        "typeProperties": {
+          "expression": {
+            "value": "@equals(pipeline().DataFactory, 'f47b3536-955d-4172-885d-c772af34b758')",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "type": "WebActivity",
+              "typeProperties": {
+                "method": "POST",
+                "headers": {},
+                "body": {
+                  "value": "@json(variables('messageCard'))",
+                  "type": "Expression"
+                }
+              },
+              "externalReferences": {
+                "connection": "f6b35d51-d143-4c4f-adf2-ceab98fcfffe"
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Invoke Teams Webhook Url",
+              "dependsOn": []
+            },
+            {
+              "type": "Fail",
+              "typeProperties": {
+                "message": "Forced failure due to failure on at least one fact/dim",
+                "errorCode": "1001"
+              },
+              "name": "Force Failure",
+              "description": "if the Webhook is invoked, this means that the pipeline has failed on at least one dim/fact. This block forces the pipeline to fail whereas otherwise it would have been shown as a success even if one of the dims/facts failed.",
+              "dependsOn": [
+                {
+                  "activity": "Invoke Teams Webhook Url",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            }
+          ],
+          "ifFalseActivities": []
+        },
+        "name": "If Prd Workspace Id",
+        "dependsOn": [
+          {
+            "activity": "Set JSON schema",
+            "dependencyConditions": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "c22e5323-dfdf-46eb-b04b-4cd083baee6c",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "trigger_time": {
+              "value": {
+                "value": "@variables('trigger_time')",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "asset_list": {
+              "value": "dim_user",
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Run Dim User",
+        "dependsOn": [
+          {
+            "activity": "Set Trigger Time",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ],
+    "parameters": {
+      "teamWebhookUrl": {
+        "type": "string",
+        "defaultValue": "https://informaplc.webhook.office.com/webhookb2/b0b56d07-5f16-499f-aed2-af4f8887ca09@2567d566-604c-408a-8a60-55d0dc9d9d6b/IncomingWebhook/2643744642344544bdc74b678c8055f9/26b01dcb-d055-493d-9072-5e845afc9c13/V2HtO97tj1XRxu19OGzFAabvPURI7iGCGt-JPUl2dKAP01"
+      }
+    },
+    "variables": {
+      "trigger_time": {
+        "type": "String"
+      },
+      "messageCard": {
+        "type": "String"
+      }
+    }
+  }
+}

@@ -1,0 +1,69 @@
+name: Fabric Workspace Operations
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Workspace Action"
+        required: true
+        default: "create"
+        type: choice
+        options:
+          - create
+          - delete
+      developerName:
+        description: "Developer Name"
+        required: true
+        default: "" # DE should add their name here
+        type: string
+
+jobs:
+  workspace-operations:
+    runs-on: ubuntu-latest
+    env:
+      scriptLocation: .build/scripts/fabric
+      tenantId: ${{ secrets.TENANT_ID }}
+      refreshToken: ${{ secrets.REFRESH_TOKEN }}
+      engineeringGroupId: ${{ vars.ENGINEERING_GROUP_ID }}
+      developerName: ${{ inputs.developerName }}
+      action: ${{ inputs.action }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Validate developerName
+        run: |
+          if [ -z "${{ env.developerName }}" ]; then
+            echo "Error: developerName is empty. Please provide a valid developer name."
+            exit 1
+          fi
+          echo "Developer Name: ${{ env.developerName }}"
+
+      - name: Set Up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+
+      - name: Install required dependencies
+        run: pip install requests
+
+      - name: Create Private Developer Workspace
+        if: env.action == 'create'
+        run: |
+          python ${{ env.scriptLocation }}/private-workspace-operations.py \
+            ${{ env.tenantId }} \
+            ${{ env.refreshToken }} \
+            ${{ env.developerName }} \
+            create \
+            ${{ env.engineeringGroupId }}
+
+      - name: Delete Private Developer Workspace
+        if: env.action == 'delete'
+        run: |
+          python ${{ env.scriptLocation }}/private-workspace-operations.py \
+            ${{ env.tenantId }} \
+            ${{ env.refreshToken }} \
+            ${{ env.developerName }} \
+            delete \
+            ${{ env.engineeringGroupId }}

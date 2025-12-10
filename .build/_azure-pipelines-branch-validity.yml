@@ -1,0 +1,7 @@
+steps:
+  - script: |
+      if [[ $(Build.SourceBranchName) != "main" ]]; then
+        echo "This pipeline can only be run on the main branch."
+        exit 1
+      fi
+    displayName: 'Check if running on main branch'

@@ -1,0 +1,11 @@
+stages:
+  - stage: Build
+    jobs:
+      - job: PlaceholderJob
+        displayName: Placeholder Job
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - script: |
+              echo 'Temporary Placeholder'
+            displayName: Placeholder

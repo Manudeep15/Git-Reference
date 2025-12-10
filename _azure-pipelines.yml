@@ -1,0 +1,55 @@
+name: '$(buildNumber).$(Rev:r)'
+variables:
+  - template: .build/variables-global.yml
+  - name: majorVersion
+    value: '1'
+  - name: minorVersion
+    value: '0'
+  - name: buildNumber
+    ${{ if eq(variables['Build.SourceBranch'], 'refs/heads/main') }}: 
+      value: $[ format('{0}.{1}', variables['majorVersion'], variables['minorVersion']) ]
+    ${{ elseif eq(variables['Build.Reason'], 'PullRequest') }}: 
+      value: $[ format('{0}.{1}.PR-{2}', variables['majorVersion'], variables['minorVersion'], variables['System.PullRequest.PullRequestId']) ]
+    ${{ else }}: 
+      value: $[ format('{0}.{1}.Feature-{2}', variables['majorVersion'], variables['minorVersion'], variables['Build.SourceBranchName']) ]
+
+trigger:
+  branches:
+    include:
+    - main
+  paths:
+    include:
+    - src
+
+stages:
+  # - template: .build/azure-pipelines-branch-validity.yml
+
+  - template: .build/azure-pipelines-build.yml
+
+  - template: .build/azure-pipelines-deploy.yml
+    parameters:
+      stageName: DEV
+      stageDisplayName: DEV
+      dependsOnStage: Build
+
+  - template: .build/azure-pipelines-deploy.yml
+    parameters:
+      stageName: SIT
+      stageDisplayName: SIT
+      dependsOnStage: 
+        - Build
+        - DEV
+
+  - template: .build/azure-pipelines-deploy.yml
+    parameters:
+      stageName: UAT
+      stageDisplayName: UAT
+      dependsOnStage:
+        - SIT
+
+  - template: .build/azure-pipelines-deploy.yml
+    parameters:
+      stageName: PRD
+      stageDisplayName: PRD
+      dependsOnStage:
+        - UAT

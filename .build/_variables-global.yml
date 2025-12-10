@@ -1,0 +1,8 @@
+variables:
+  - group: TDM-INFRA-VG
+  - name: fabricScriptsFolder
+    value: .build/scripts/fabric
+  - name: pythonVersion
+    value: 3.9
+  - name: deploymentPipelineName
+    value: gs_tdm_dp

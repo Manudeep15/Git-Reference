@@ -1,0 +1,52 @@
+trigger:
+  - none
+
+pool:
+  vmImage: ubuntu-latest
+
+parameters:
+- name: action
+  displayName: Workspace Action
+  type: string
+  default: create
+  values:
+  - create
+  - delete
+
+variables:
+  - group: TDM-INFRA-VG
+  - name: script_location
+    value: $(System.DefaultWorkingDirectory)/.build/scripts/fabric
+
+steps:
+  - script: |
+      if [ -z "$(developerName)" ]; then
+        echo "Error: developerName is empty. Please provide a valid developer name."
+        exit 1
+      fi
+      echo "$(developerName)"
+    displayName: 'Validate developerName'
+    
+  - task: UsePythonVersion@0
+    displayName: 'Use Python Version'
+    inputs:
+        versionSpec: '3.9'
+
+  - script: pip install requests
+    displayName: 'Install required dependencies'
+
+  - ${{ if eq(parameters.action, 'create') }}:
+    - task: PythonScript@0
+      displayName: 'Create Private Developer Workspace'
+      inputs:
+        scriptSource: 'filePath'
+        scriptPath: $(script_location)/private-workspace-operations.py
+        arguments: '$(tenantId) $(refreshToken) $(developerName) ${{ parameters.action }} $(engineeringGroupId)'
+
+  - ${{ if eq(parameters.action, 'delete') }}:
+    - task: PythonScript@0
+      displayName: 'Delete Private Developer Workspace'
+      inputs:
+        scriptSource: 'filePath'
+        scriptPath: $(script_location)/private-workspace-operations.py
+        arguments: '$(tenantId) $(refreshToken) $(developerName) ${{ parameters.action }} $(engineeringGroupId)'

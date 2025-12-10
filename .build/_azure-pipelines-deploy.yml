@@ -1,0 +1,22 @@
+parameters:
+  - name: stageName
+  - name: stageDisplayName
+    default: true
+  - name: dependsOnStage
+    type: object
+    default: []
+
+stages:
+  - stage: ${{ parameters.stageName }}
+    displayName: ${{ parameters.stageDisplayName }}
+    dependsOn: ${{ parameters.dependsOnStage }}
+
+    variables:
+      - name: stageNameLower
+        value: $[lower('${{ parameters.stageName }}')]
+
+    jobs:
+      - template: azure-pipelines-deploy-fabric.yml
+        parameters:
+          stageDisplayName: ${{ parameters.stageDisplayName }}
+          stageName: ${{ parameters.stageName }}

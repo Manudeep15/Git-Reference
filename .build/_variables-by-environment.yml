@@ -1,0 +1,28 @@
+parameters:
+  - name: stageName
+
+variables:
+  thisEnv: ${{ parameters.stageName }} 
+  ${{ if eq( variables.thisEnv, 'DEV' ) }}: 
+    workspaceName: gs_tdm_dev
+    notebookName: nb_test_runner
+    dataQualityChecksDeploymentNotebookName: nb_deploy_data_quality_checks_yaml_files
+
+  ${{ if eq( variables.thisEnv, 'SIT' ) }}: 
+    workspaceName: gs_tdm_sit
+    notebookName: nb_system_integration_tests
+    sourceStageName: DEV
+    targetStageName: SIT
+    dataQualityChecksDeploymentNotebookName: nb_deploy_data_quality_checks_yaml_files
+  
+  ${{ if eq( variables.thisEnv, 'UAT' ) }}: 
+    workspaceName: gs_tdm_uat
+    sourceStageName: SIT
+    targetStageName: UAT
+    dataQualityChecksDeploymentNotebookName: nb_deploy_data_quality_checks_yaml_files
+
+  ${{ if eq( variables.thisEnv, 'PRD' ) }}: 
+    workspaceName: gs_tdm_prd
+    sourceStageName: UAT
+    targetStageName: PRD
+    dataQualityChecksDeploymentNotebookName: nb_deploy_data_quality_checks_yaml_files

@@ -1,0 +1,242 @@
+name: 'Build and Deploy'
+
+run-name: 'Build 1.0.${{ github.run_number }}'
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - src/**
+      - .github/**
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    env:
+      fabricScriptsFolder: .build/scripts/fabric
+      pythonVersion: 3.9
+      deploymentPipelineName: gs_tdm_dp
+      majorVersion: '1'
+      minorVersion: '0'
+      buildNumber: ${{ github.env.majorVersion }}.${{ github.env.minorVersion }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Print Build Number
+        run: 'echo "Build Number: ${{ env.buildNumber }}"'
+
+      - name: Placeholder
+        run: echo 'Temporary Placeholder'
+
+  deploy_dev:
+    name: Deploy to Dev
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      thisEnv: DEV
+      workspaceName: gs_tdm_dev
+      notebookName: nb_test_runner
+      dataQualityChecksDeploymentNotebookName: nb_deploy_data_quality_checks_yaml_files
+      fabricScriptsFolder: .build/scripts/fabric
+      pythonVersion: 3.9
+      tenantId: ${{ secrets.TENANT_ID }}
+      refreshToken: ${{ secrets.REFRESH_TOKEN }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.pythonVersion }}
+
+      - name: Install required dependencies
+        run: pip install requests
+
+      - name: Synchronize Workspace with Git Repository
+        run: |
+          python ${{ env.fabricScriptsFolder }}/update-fabric-workspace-from-git.py \
+            --tenant-id ${{ env.tenantId }} \
+            --refresh-token ${{ env.refreshToken }} \
+            --workspace-name ${{ env.workspaceName }}
+
+      - name: Run Unit Tests
+        run: |
+          python ${{ env.fabricScriptsFolder }}/run-notebook.py \
+            --tenant-id ${{ env.tenantId }} \
+            --refresh-token ${{ env.refreshToken }} \
+            --workspace-name ${{ env.workspaceName }} \
+            --notebook-name ${{ env.notebookName }}
+
+  deploy_sit:
+    name: Deploy to SIT
+    needs: [build, deploy_dev]
+    runs-on: ubuntu-latest
+    env:
+      thisEnv: SIT
+      workspaceName: gs_tdm_sit
+      notebookName: nb_system_integration_tests
+      sourceStageName: DEV
+      targetStageName: SIT
+      dataQualityChecksDeploymentNotebookName: nb_deploy_data_quality_checks_yaml_files
+      fabricScriptsFolder: .build/scripts/fabric
+      pythonVersion: 3.9
+      tenantId: ${{ secrets.TENANT_ID }}
+      refreshToken: ${{ secrets.REFRESH_TOKEN }}
+      deploymentPipelineName: gs_tdm_dp
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.pythonVersion }}
+
+      - name: Install required dependencies
+        run: pip install requests
+
+      - name: Deploy Fabric Content from DEV to SIT
+        run: |
+          python ${{ env.fabricScriptsFolder }}/deploy-fabric-pipeline-stage.py \
+            --tenant-id ${{ env.tenantId }} \
+            --refresh-token ${{ env.refreshToken }} \
+            --deployment-pipeline-name ${{ env.deploymentPipelineName }} \
+            --source-stage-name ${{ env.sourceStageName }} \
+            --target-stage-name ${{ env.targetStageName }}
+
+      - name: Deploy Data Quality Check YAML Files
+        run: |
+          python ${{ env.fabricScriptsFolder }}/run-notebook.py \
+            --tenant-id ${{ env.tenantId }} \
+            --refresh-token ${{ env.refreshToken }} \
+            --workspace-name ${{ env.workspaceName }} \
+            --notebook-name ${{ env.dataQualityChecksDeploymentNotebookName }}
+
+  deploy_uat:
+    name: Deploy to UAT
+    needs: deploy_sit
+    runs-on: ubuntu-latest
+    environment:
+      name: uat
+    env:
+      thisEnv: UAT
+      workspaceName: gs_tdm_uat
+      sourceStageName: SIT
+      targetStageName: UAT
+      dataQualityChecksDeploymentNotebookName: nb_deploy_data_quality_checks_yaml_files
+      fabricScriptsFolder: .build/scripts/fabric
+      pythonVersion: 3.9
+      tenantId: ${{ secrets.TENANT_ID }}
+      refreshToken: ${{ secrets.REFRESH_TOKEN }}
+      deploymentPipelineName: gs_tdm_dp
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.pythonVersion }}
+
+      - name: Install required dependencies
+        run: pip install requests
+
+      - name: Deploy Fabric Content from SIT to UAT
+        run: |
+          python ${{ env.fabricScriptsFolder }}/deploy-fabric-pipeline-stage.py \
+            --tenant-id ${{ env.tenantId }} \
+            --refresh-token ${{ env.refreshToken }} \
+            --deployment-pipeline-name ${{ env.deploymentPipelineName }} \
+            --source-stage-name ${{ env.sourceStageName }} \
+            --target-stage-name ${{ env.targetStageName }}
+
+      - name: Deploy Data Quality Check YAML Files
+        run: |
+          python ${{ env.fabricScriptsFolder }}/run-notebook.py \
+            --tenant-id ${{ env.tenantId }} \
+            --refresh-token ${{ env.refreshToken }} \
+            --workspace-name ${{ env.workspaceName }} \
+            --notebook-name ${{ env.dataQualityChecksDeploymentNotebookName }}
+
+  deploy_prd:
+    name: Deploy to PRD
+    needs: deploy_uat
+    timeout-minutes: 120  # Cancel if job runs longer than 60 minutes
+    runs-on: ubuntu-latest
+    environment:
+      name: prd
+    env:
+      thisEnv: PRD
+      workspaceName: gs_tdm_prd
+      sourceStageName: UAT
+      targetStageName: PRD
+      dataQualityChecksDeploymentNotebookName: nb_deploy_data_quality_checks_yaml_files
+      fabricScriptsFolder: .build/scripts/fabric
+      pythonVersion: 3.9
+      tenantId: ${{ secrets.TENANT_ID }}
+      refreshToken: ${{ secrets.REFRESH_TOKEN }}
+      deploymentPipelineName: gs_tdm_dp
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.pythonVersion }}
+
+      - name: Install required dependencies
+        run: pip install requests
+
+      - name: Deploy Fabric Content from UAT to PRD
+        run: |
+          python ${{ env.fabricScriptsFolder }}/deploy-fabric-pipeline-stage.py \
+            --tenant-id ${{ env.tenantId }} \
+            --refresh-token ${{ env.refreshToken }} \
+            --deployment-pipeline-name ${{ env.deploymentPipelineName }} \
+            --source-stage-name ${{ env.sourceStageName }} \
+            --target-stage-name ${{ env.targetStageName }}
+
+      - name: Deploy Data Quality Check YAML Files
+        run: |
+          python ${{ env.fabricScriptsFolder }}/run-notebook.py \
+            --tenant-id ${{ env.tenantId }} \
+            --refresh-token ${{ env.refreshToken }} \
+            --workspace-name ${{ env.workspaceName }} \
+            --notebook-name ${{ env.dataQualityChecksDeploymentNotebookName }}
+
+  tag_release:
+    name: Tag Release
+    needs: deploy_prd
+    runs-on: ubuntu-latest
+    env:
+      BUILD_NUMBER: ${{ needs.build.outputs.build_number }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+          fetch-depth: 1
+
+      - name: Confirm Tag Value
+        run: echo '${{ env.BUILD_NUMBER }}'
+
+      - name: Tag Production Release
+        run: |
+          tags=$(git tag --points-at HEAD)
+
+          if [ -n "$tags" ]
+          then
+            echo "This commit is associated with an existing tag."
+            tag=$(git describe --abbrev=0)
+            echo "tag=$tag" >> $GITHUB_OUTPUT
+          else
+            echo "No existing tag for current commit, creating."
+            git tag "prod-release-${{ env.BUILD_NUMBER }}-${{ github.run_id }}"
+            git push origin "prod-release-${{ env.BUILD_NUMBER }}-${{ github.run_id }}"
+            echo "tag=${{ env.BUILD_NUMBER }}" >> $GITHUB_OUTPUT
+          fi

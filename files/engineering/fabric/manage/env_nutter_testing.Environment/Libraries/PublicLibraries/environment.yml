@@ -1,0 +1,7 @@
+dependencies:
+  - pip:
+      - fsspec==2025.3.2
+      - azure-storage-file-datalake==12.17.0
+      - soda-core-spark-df==3.3.22
+      - nutter==0.1.35
+      - pandas==2.2.3

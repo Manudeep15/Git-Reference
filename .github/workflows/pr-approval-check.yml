@@ -1,0 +1,28 @@
+name: PR Approval Check
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  check-approval:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check if author is approver
+        uses: actions/github-script@v6
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const prNumber = context.payload.pull_request.number;
+            const author = context.payload.pull_request.user.login;
+            const reviewer = context.payload.review.user.login;
+
+            if (author === reviewer) {
+              github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: prNumber,
+                body: 'Self-approval of pull requests is not allowed.'
+              });
+              core.setFailed('Self-approval detected.');
+            }

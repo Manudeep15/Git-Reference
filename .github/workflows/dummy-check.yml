@@ -1,0 +1,14 @@
+# This workflow is a dummy check used to enable branch protection rules on GitHub.
+# It does not perform any meaningful actions and always passes.
+
+name: Dummy Check
+description: This workflow is a dummy check required to satisfy branch protection rules for requiring PRs are uptodate with main before merging.
+
+on: [pull_request]
+
+jobs:
+  dummy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Always pass
+        run: echo "Dummy check passed!"
